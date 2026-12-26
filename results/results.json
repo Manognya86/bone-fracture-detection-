@@ -1,0 +1,51 @@
+{
+ "test_xrays": 563,
+ "rf_detr": {
+  "sensitivity": 0.8888888888888888,
+  "sensitivity_ci": [
+   0.7879511971626006,
+   0.9451252103441016
+  ],
+  "specificity": 0.808,
+  "specificity_ci": [
+   0.7711789076945584,
+   0.8401243272904052
+  ],
+  "balanced_accuracy": 0.8484444444444444,
+  "flagged_broken": 56,
+  "broken": 63,
+  "cleared_healthy": 404,
+  "healthy": 500,
+  "places": 69,
+  "places_iou50": 0.5507246376811594,
+  "places_iou10": 0.782608695652174,
+  "marks_per_healthy": 0.338,
+  "ap50": 0.38860032650756654,
+  "ap50_95": 0.1634889862367355,
+  "auc": 0.9370793650793651,
+  "threshold": 0.07
+ },
+ "rule_2023": {
+  "sensitivity": 1.0,
+  "sensitivity_ci": [
+   0.9425268096514744,
+   0.9999999999999999
+  ],
+  "specificity": 0.01,
+  "specificity_ci": [
+   0.004278690781520357,
+   0.023193435378764938
+  ],
+  "balanced_accuracy": 0.505,
+  "flagged_broken": 63,
+  "broken": 63,
+  "cleared_healthy": 5,
+  "healthy": 500,
+  "places": 69,
+  "places_iou50": 0.0,
+  "places_iou10": 0.014492753623188406,
+  "marks_per_healthy": 6.414,
+  "ap50": 0.0,
+  "ap50_95": 0.0
+ }
+}

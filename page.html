@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bone fracture detection</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --ground: #14171d; --panel: #1d222b; --line: #323a47; --text: #f4f5f7; --soft: #aab3c0; --mark: #ffdf3e; }
+  * { box-sizing: border-box; margin: 0 }
+  body { background: var(--ground); color: var(--text); font: 17px/1.5 "Segoe UI", system-ui, sans-serif; min-height: 100vh; display: grid; grid-template-rows: auto 1fr auto }
+  header, footer { padding: 18px 32px }
+  h1 { font-size: 24px; font-weight: 650; letter-spacing: -.01em }
+  footer { color: var(--soft); font-size: 14px }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; padding: 0 32px; min-height: 0 }
+  .view { position: relative; background: #000; border: 1px solid var(--line); border-radius: 10px; min-height: 460px; display: grid; place-items: center; overflow: hidden }
+  .view.over { border-color: var(--mark) }
+  canvas { max-width: 100%; max-height: calc(100vh - 190px); display: block }
+  .drop { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; color: var(--soft); padding: 24px }
+  .drop[hidden] { display: none }
+  button, .pick { font: inherit; font-weight: 600; color: #14171d; background: var(--mark); border: 0; border-radius: 8px; padding: 11px 20px; cursor: pointer }
+  aside { display: grid; align-content: start; gap: 22px }
+  .answer { font-size: 27px; font-weight: 650; line-height: 1.2; text-wrap: balance }
+  .answer small { display: block; margin-top: 8px; font-size: 15px; font-weight: 400; color: var(--soft) }
+  label { display: grid; gap: 8px; color: var(--soft); font-size: 15px }
+  label b { color: var(--text) }
+  input[type=range] { width: 100%; accent-color: var(--mark) }
+  ol { list-style: none; padding: 0; display: grid; gap: 8px }
+  li { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; font-variant-numeric: tabular-nums }
+  li i { display: block; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--mark) var(--w), var(--line) var(--w)) }
+  .thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px }
+  .thumbs button { padding: 0; background: #000; border: 1px solid var(--line); aspect-ratio: 1; overflow: hidden }
+  .thumbs button[aria-pressed=true] { border-color: var(--mark) }
+  .thumbs img { width: 100%; height: 100%; object-fit: cover; display: block }
+  :focus-visible { outline: 3px solid var(--mark); outline-offset: 2px }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr } }
+</style>
+</head>
+<body>
+<header><h1>Bone fracture detection</h1></header>
+<main>
+  <div class="view" id="view">
+    <canvas id="canvas" hidden></canvas>
+    <div class="drop" id="drop"><p>Drop an X-ray here</p><button id="choose">Choose a file</button></div>
+    <input type="file" id="file" accept="image/*" hidden>
+  </div>
+  <aside>
+    <p class="answer" id="answer" aria-live="polite">No X-ray yet</p>
+    <label><span>Show marks from <b id="least">7%</b> confidence</span><input type="range" id="range" min="5" max="95" value="7"></label>
+    <ol id="marks"></ol>
+    <div class="thumbs" id="thumbs"></div>
+  </aside>
+</main>
+<footer>A study project, not a medical device. The X-ray stays on this computer.</footer>
+<script>
+const $ = id => document.getElementById(id), canvas = $('canvas'), pen = canvas.getContext('2d');
+let image = null, result = null;
+
+async function open(blob) {
+  image = await createImageBitmap(blob);
+  $('drop').hidden = true; canvas.hidden = false; result = null; draw();
+  $('answer').textContent = 'Looking …';
+  const form = new FormData(); form.append('xray', blob, 'xray');
+  const reply = await fetch('/find', { method: 'POST', body: form });
+  if (!reply.ok) { $('answer').textContent = (await reply.json()).detail; return; }
+  result = await reply.json(); draw();
+}
+
+function draw() {
+  const least = $('range').value / 100, zoom = Math.max(1, 900 / Math.max(image.width, image.height));
+  $('least').textContent = Math.round(least * 100) + '%';
+  canvas.width = image.width * zoom; canvas.height = image.height * zoom;
+  pen.drawImage(image, 0, 0, canvas.width, canvas.height);
+  if (!result) return;
+  const shown = result.marks.filter(m => m.confidence >= least), size = Math.max(canvas.width, canvas.height);
+  pen.lineWidth = size / 260; pen.strokeStyle = '#ffdf3e'; pen.font = `600 ${size / 38}px "Segoe UI", sans-serif`; pen.textBaseline = 'bottom';
+  for (const m of shown) {
+    const [a, b, c, d] = m.box.map(v => v * zoom), text = Math.round(m.confidence * 100) + '%', w = pen.measureText(text).width + size / 60, h = size / 28;
+    pen.strokeRect(a, b, c - a, d - b);
+    const top = b - h > 0 ? b : d + h, left = Math.min(a, canvas.width - w);
+    pen.fillStyle = '#ffdf3e'; pen.fillRect(left - pen.lineWidth / 2, top - h, w, h);
+    pen.fillStyle = '#14171d'; pen.fillText(text, left + size / 160, top - size / 400);
+  }
+  const n = shown.length;
+  $('answer').replaceChildren(n ? `${n} possible fracture${n > 1 ? 's' : ''}` : 'No fracture found',
+    Object.assign(document.createElement('small'), { textContent: `Checked in ${result.milliseconds} ms` }));
+  $('marks').replaceChildren(...shown.map((m, i) => {
+    const li = document.createElement('li'), bar = document.createElement('i');
+    bar.style.setProperty('--w', m.confidence * 100 + '%');
+    li.append(`Mark ${i + 1}`, bar, Math.round(m.confidence * 100) + '%'); return li;
+  }));
+}
+
+$('choose').onclick = () => $('file').click();
+$('file').onchange = e => e.target.files[0] && open(e.target.files[0]);
+$('range').oninput = () => image && draw();
+for (const kind of ['dragover', 'dragleave', 'drop']) $('view').addEventListener(kind, e => {
+  e.preventDefault(); $('view').classList.toggle('over', kind === 'dragover');
+  if (kind === 'drop' && e.dataTransfer.files[0]) open(e.dataTransfer.files[0]);
+});
+fetch('/examples').then(r => r.json()).then(names => $('thumbs').append(...names.map((name, i) => {
+  const b = document.createElement('button'), img = new Image();
+  img.src = '/examples/' + name; img.alt = ''; b.setAttribute('aria-label', `Example ${i + 1}`); b.append(img);
+  b.onclick = async () => {
+    for (const other of $('thumbs').children) other.setAttribute('aria-pressed', other === b);
+    open(await (await fetch(img.src)).blob());
+  };
+  return b;
+})));
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# the web page
+rfdetr==1.14.0
+torch>=2.6
+fastapi
+uvicorn
+python-multipart
+pillow
+numpy
+# only for training and measuring
+albumentations>=2.0.8
+opencv-python-headless
+pycocotools
